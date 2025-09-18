@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TaskFlow - Blue Serenity Todo App</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- React and ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    
+    <!-- Babel for JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+    
+    <style>
+        /* Custom Blue Serenity Theme */
+        .bg-gradient-serenity {
+            background: linear-gradient(135deg, #FFF8E7 0%, #E0E5EC 50%, #A2CFFE 100%);
+        }
+        
+        .bg-blue-serenity {
+            background-color: #A2CFFE;
+        }
+        
+        .bg-teal-serenity {
+            background-color: #82CDBB;
+        }
+        
+        .bg-lavender-serenity {
+            background-color: #D4BFFF;
+        }
+        
+        .hover-scale:hover {
+            transform: scale(1.05);
+        }
+        
+        .transition-all {
+            transition: all 0.3s ease;
+        }
+        
+        /* Toast Styles */
+        .toast {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: white;
+            border: 1px solid #e5e7eb;
+            border-radius: 8px;
+            padding: 16px;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+            z-index: 1000;
+            min-width: 300px;
+        }
+        
+        .toast.show {
+            animation: slideIn 0.3s ease-out;
+        }
+        
+        @keyframes slideIn {
+            from {
+                transform: translateX(100%);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+        
+        /* Card Styles */
+        .card {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1);
+            border: 1px solid #e5e7eb;
+        }
+        
+        .card:hover {
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+        
+        /* Button Styles */
+        .btn {
+            padding: 8px 16px;
+            border-radius: 6px;
+            font-weight: 500;
+            transition: all 0.2s;
+            cursor: pointer;
+            border: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .btn-primary {
+            background-color: #A2CFFE;
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            background-color: #82CDBB;
+        }
+        
+        .btn-ghost {
+            background: transparent;
+            color: #6b7280;
+        }
+        
+        .btn-ghost:hover {
+            background-color: #f3f4f6;
+        }
+        
+        /* Input Styles */
+        .input {
+            padding: 8px 12px;
+            border: 1px solid #d1d5db;
+            border-radius: 6px;
+            width: 100%;
+            font-size: 14px;
+        }
+        
+        .input:focus {
+            outline: none;
+            border-color: #A2CFFE;
+            box-shadow: 0 0 0 3px rgba(162, 207, 254, 0.1);
+        }
+        
+        /* Select Styles */
+        .select {
+            padding: 8px 12px;
+            border: 1px solid #d1d5db;
+            border-radius: 6px;
+            background: white;
+            cursor: pointer;
+        }
+        
+        /* Badge Styles */
+        .badge {
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+        
+        /* Checkbox Styles */
+        .checkbox {
+            width: 16px;
+            height: 16px;
+            border: 1px solid #d1d5db;
+            border-radius: 3px;
+            cursor: pointer;
+        }
+        
+        .checkbox:checked {
+            background-color: #A2CFFE;
+            border-color: #A2CFFE;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+        
+        // Empty Mock Data - Start fresh!
+        const mockTodos = [];
+
+        const mockStats = {
+            total: 0,
+            completed: 0,
+            pending: 0,
+            overdue: 0
+        };
+
+        // Toast Component
+        const Toast = ({ message, title, onClose }) => {
+            useEffect(() => {
+                const timer = setTimeout(() => {
+                    onClose();
+                }, 3000);
+                return () => clearTimeout(timer);
+            }, [onClose]);
+
+            return (
+                <div className="toast show">
+                    <div className="font-semibold text-gray-900">{title}</div>
+                    <div className="text-sm text-gray-600 mt-1">{message}</div>
+                </div>
+            );
+        };
+
+        // TodoItem Component
+        const TodoItem = ({ todo, onToggleComplete, onEdit, onDelete }) => {
+            const getPriorityColor = (priority) => {
+                switch (priority) {
+                    case 'high': return 'bg-red-100 text-red-700';
+                    case 'medium': return 'bg-yellow-100 text-yellow-700';
+                    case 'low': return 'bg-green-100 text-green-700';
+                    default: return 'bg-gray-100 text-gray-700';
+                }
+            };
+
+            const getCategoryColor = (category) => {
+                switch (category) {
+                    case 'Work': return '#A2CFFE';
+                    case 'Personal': return '#82CDBB';
+                    case 'Health': return '#D4BFFF';
+                    default: return '#E0E5EC';
+                }
+            };
+
+            const formatDate = (dateString) => {
+                const date = new Date(dateString);
+                return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+            };
+
+            return (
+                <div 
+                    className={`card p-4 transition-all duration-200 border-l-4 ${
+                        todo.completed ? 'opacity-70 bg-gray-50' : 'bg-white hover:bg-gray-50'
+                    }`}
+                    style={{ borderLeftColor: getCategoryColor(todo.category) }}
+                >
+                    <div className="flex items-start gap-3">
+                        <input
+                            type="checkbox"
+                            checked={todo.completed}
+                            onChange={() => onToggleComplete(todo.id)}
+                            className="checkbox mt-1"
+                            style={{ accentColor: '#A2CFFE' }}
+                        />
+                        
+                        <div className="flex-1 space-y-2">
+                            <div className="flex items-start justify-between">
+                                <h3 className={`font-medium text-gray-900 ${
+                                    todo.completed ? 'line-through text-gray-500' : ''
+                                }`}>
+                                    {todo.title}
+                                </h3>
+                                <div className="flex items-center gap-2">
+                                    <button
+                                        onClick={() => onEdit(todo)}
+                                        className="btn-ghost p-1 rounded hover:bg-blue-100"
+                                        title="Edit"
+                                    >
+                                        <i data-lucide="edit-2" className="w-4 h-4"></i>
+                                    </button>
+                                    <button
+                                        onClick={() => onDelete(todo.id)}
+                                        className="btn-ghost p-1 rounded hover:bg-red-100"
+                                        title="Delete"
+                                    >
+                                        <i data-lucide="trash-2" className="w-4 h-4"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            
+                            {todo.description && (
+                                <p className={`text-sm text-gray-600 ${
+                                    todo.completed ? 'line-through' : ''
+                                }`}>
+                                    {todo.description}
+                                </p>
+                            )}
+                            
+                            <div className="flex items-center gap-3 flex-wrap">
+                                <span className={`badge ${getPriorityColor(todo.priority)}`}>
+                                    {todo.priority}
+                                </span>
+                                
+                                <span 
+                                    className="badge text-white"
+                                    style={{ backgroundColor: getCategoryColor(todo.category) }}
+                                >
+                                    {todo.category}
+                                </span>
+                                
+                                {todo.dueDate && (
+                                    <div className="flex items-center gap-1 text-xs text-gray-500">
+                                        <i data-lucide="calendar" className="w-3 h-3"></i>
+                                        <span>{formatDate(todo.dueDate)}</span>
+                                    </div>
+                                )}
+                                
+                                <div className="flex items-center gap-1 text-xs text-gray-500">
+                                    <i data-lucide="clock" className="w-3 h-3"></i>
+                                    <span>Created {formatDate(todo.createdAt)}</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // AddTodoForm Component
+        const AddTodoForm = ({ onAdd, onCancel, isVisible }) => {
+            const [formData, setFormData] = useState({
+                title: '',
+                description: '',
+                category: '',
+                priority: 'medium',
+                dueDate: ''
+            });
+
+            const handleSubmit = (e) => {
+                e.preventDefault();
+                if (!formData.title.trim()) return;
+                
+                const newTodo = {
+                    id: Date.now(),
+                    ...formData,
+                    completed: false,
+                    createdAt: new Date().toISOString().split('T')[0]
+                };
+                
+                onAdd(newTodo);
+                setFormData({
+                    title: '',
+                    description: '',
+                    category: '',
+                    priority: 'medium',
+                    dueDate: ''
+                });
+            };
+
+            const handleChange = (field, value) => {
+                setFormData(prev => ({ ...prev, [field]: value }));
+            };
+
+            if (!isVisible) return null;
+
+            return (
+                <div className="card p-6 border-2" style={{ borderColor: '#A2CFFE', background: 'linear-gradient(135deg, #FFF8E7, white)' }}>
+                    <form onSubmit={handleSubmit} className="space-y-4">
+                        <div className="flex items-center justify-between mb-4">
+                            <h3 className="text-lg font-semibold text-gray-900 flex items-center gap-2">
+                                <i data-lucide="plus" className="w-5 h-5 text-blue-500"></i>
+                                Add New Task
+                            </h3>
+                            <button
+                                type="button"
+                                onClick={onCancel}
+                                className="btn-ghost p-1 rounded"
+                            >
+                                <i data-lucide="x" className="w-4 h-4"></i>
+                            </button>
+                        </div>
+
+                        <div className="space-y-2">
+                            <label className="text-sm font-medium text-gray-700">Task Title *</label>
+                            <input
+                                type="text"
+                                placeholder="Enter task title..."
+                                value={formData.title}
+                                onChange={(e) => handleChange('title', e.target.value)}
+                                className="input"
+                                required
+                            />
+                        </div>
+
+                        <div className="space-y-2">
+                            <label className="text-sm font-medium text-gray-700">Description</label>
+                            <textarea
+                                placeholder="Add a description..."
+                                value={formData.description}
+                                onChange={(e) => handleChange('description', e.target.value)}
+                                className="input min-h-20"
+                                rows={3}
+                            />
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <div className="space-y-2">
+                                <label className="text-sm font-medium text-gray-700">Category</label>
+                                <select 
+                                    value={formData.category} 
+                                    onChange={(e) => handleChange('category', e.target.value)}
+                                    className="select"
+                                >
+                                    <option value="">Select category</option>
+                                    <option value="Work">Work</option>
+                                    <option value="Personal">Personal</option>
+                                    <option value="Health">Health</option>
+                                    <option value="Study">Study</option>
+                                </select>
+                            </div>
+
+                            <div className="space-y-2">
+                                <label className="text-sm font-medium text-gray-700">Priority</label>
+                                <select 
+                                    value={formData.priority} 
+                                    onChange={(e) => handleChange('priority', e.target.value)}
+                                    className="select"
+                                >
+                                    <option value="low">Low</option>
+                                    <option value="medium">Medium</option>
+                                    <option value="high">High</option>
+                                </select>
+                            </div>
+
+                            <div className="space-y-2">
+                                <label className="text-sm font-medium text-gray-700">Due Date</label>
+                                <input
+                                    type="date"
+                                    value={formData.dueDate}
+                                    onChange={(e) => handleChange('dueDate', e.target.value)}
+                                    className="input"
+                                    min={new Date().toISOString().split('T')[0]}
+                                />
+                            </div>
+                        </div>
+
+                        <div className="flex gap-3 pt-4">
+                            <button
+                                type="submit"
+                                disabled={!formData.title.trim()}
+                                className="btn btn-primary flex-1 disabled:opacity-50 disabled:cursor-not-allowed"
+                            >
+                                <i data-lucide="plus" className="w-4 h-4"></i>
+                                Add Task
+                            </button>
+                            <button
+                                type="button"
+                                onClick={onCancel}
+                                className="btn border border-gray-300 hover:bg-gray-50"
+                            >
+                                Cancel
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            );
+        };
+
+        // StatsCard Component
+        const StatsCard = ({ stats }) => {
+            const completionRate = stats.total > 0 ? Math.round((stats.completed / stats.total) * 100) : 0;
+
+            const statItems = [
+                {
+                    label: 'Total Tasks',
+                    value: stats.total,
+                    icon: 'bar-chart-3',
+                    color: '#A2CFFE',
+                    bgColor: 'bg-blue-50'
+                },
+                {
+                    label: 'Completed',
+                    value: stats.completed,
+                    icon: 'check-circle',
+                    color: '#82CDBB',
+                    bgColor: 'bg-green-50'
+                },
+                {
+                    label: 'Pending',
+                    value: stats.pending,
+                    icon: 'clock',
+                    color: '#D4BFFF',
+                    bgColor: 'bg-purple-50'
+                },
+                {
+                    label: 'Overdue',
+                    value: stats.overdue,
+                    icon: 'alert-circle',
+                    color: '#ff6b6b',
+                    bgColor: 'bg-red-50'
+                }
+            ];
+
+            return (
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+                    {statItems.map((item, index) => (
+                        <div key={index} className={`card p-4 ${item.bgColor} border-0 hover:shadow-md transition-all`}>
+                            <div className="flex items-center gap-3">
+                                <div 
+                                    className="p-2 rounded-lg text-white"
+                                    style={{ backgroundColor: item.color }}
+                                >
+                                    <i data-lucide={item.icon} className="w-5 h-5"></i>
+                                </div>
+                                <div>
+                                    <p className="text-2xl font-bold text-gray-900">{item.value}</p>
+                                    <p className="text-sm text-gray-600">{item.label}</p>
+                                </div>
+                            </div>
+                        </div>
+                    ))}
+                    
+                    <div 
+                        className="card col-span-2 lg:col-span-4 p-4 text-white"
+                        style={{ background: 'linear-gradient(135deg, #A2CFFE, #82CDBB)' }}
+                    >
+                        <div className="flex items-center justify-between">
+                            <div>
+                                <h3 className="text-lg font-semibold">Progress Overview</h3>
+                                <p className="text-sm opacity-90">You've completed {completionRate}% of your tasks</p>
+                            </div>
+                            <div className="text-right">
+                                <div className="text-3xl font-bold">{completionRate}%</div>
+                                <div className="w-24 h-2 bg-white bg-opacity-30 rounded-full mt-2">
+                                    <div 
+                                        className="h-full bg-white rounded-full transition-all duration-500"
+                                        style={{ width: `${completionRate}%` }}
+                                    />
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // Main App Component
+        const TaskFlowApp = () => {
+            const [todos, setTodos] = useState(mockTodos);
+            const [showAddForm, setShowAddForm] = useState(false);
+            const [searchTerm, setSearchTerm] = useState('');
+            const [filterCategory, setFilterCategory] = useState('all');
+            const [filterStatus, setFilterStatus] = useState('all');
+            const [stats, setStats] = useState(mockStats);
+            const [toast, setToast] = useState(null);
+
+            // Update stats whenever todos change
+            useEffect(() => {
+                const total = todos.length;
+                const completed = todos.filter(todo => todo.completed).length;
+                const pending = total - completed;
+                const overdue = todos.filter(todo => 
+                    !todo.completed && todo.dueDate && new Date(todo.dueDate) < new Date()
+                ).length;
+
+                setStats({ total, completed, pending, overdue });
+            }, [todos]);
+
+            const showToast = (title, message) => {
+                setToast({ title, message });
+                setTimeout(() => setToast(null), 3000);
+            };
+
+            const filteredTodos = todos.filter(todo => {
+                const matchesSearch = todo.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                                     todo.description.toLowerCase().includes(searchTerm.toLowerCase());
+                const matchesCategory = filterCategory === 'all' || todo.category === filterCategory;
+                const matchesStatus = filterStatus === 'all' || 
+                                     (filterStatus === 'completed' && todo.completed) ||
+                                     (filterStatus === 'pending' && !todo.completed);
+                
+                return matchesSearch && matchesCategory && matchesStatus;
+            });
+
+            const handleAddTodo = (newTodo) => {
+                setTodos(prev => [newTodo, ...prev]);
+                setShowAddForm(false);
+                showToast("Task Added", "Your new task has been created successfully!");
+            };
+
+            const handleToggleComplete = (id) => {
+                const todo = todos.find(t => t.id === id);
+                setTodos(prev => prev.map(todo => 
+                    todo.id === id ? { ...todo, completed: !todo.completed } : todo
+                ));
+                
+                showToast(
+                    todo?.completed ? "Task Reopened" : "Task Completed",
+                    todo?.completed ? "Task marked as pending" : "Great job! Task completed!"
+                );
+            };
+
+            const handleEditTodo = (todo) => {
+                showToast("Edit Feature", "Edit functionality will be available soon!");
+            };
+
+            const handleDeleteTodo = (id) => {
+                setTodos(prev => prev.filter(todo => todo.id !== id));
+                showToast("Task Deleted", "Task has been removed successfully");
+            };
+
+            // Initialize Lucide icons
+            useEffect(() => {
+                if (window.lucide) {
+                    window.lucide.createIcons();
+                }
+            });
+
+            return (
+                <div className="min-h-screen bg-gradient-serenity p-4">
+                    <div className="max-w-6xl mx-auto">
+                        {/* Header */}
+                        <div className="card p-6 mb-6">
+                            <div className="flex flex-col md:flex-row items-center justify-between gap-4">
+                                <div className="flex items-center gap-3">
+                                    <div 
+                                        className="p-3 rounded-xl text-white"
+                                        style={{ background: 'linear-gradient(135deg, #A2CFFE, #82CDBB)' }}
+                                    >
+                                        <i data-lucide="check-square" className="w-8 h-8"></i>
+                                    </div>
+                                    <div>
+                                        <h1 className="text-3xl font-bold text-gray-900">TaskFlow</h1>
+                                        <p className="text-gray-600">Stay organized, stay productive ✨</p>
+                                    </div>
+                                </div>
+                                
+                                <button
+                                    onClick={() => setShowAddForm(!showAddForm)}
+                                    className="btn btn-primary px-6 py-2 hover-scale"
+                                >
+                                    <i data-lucide="plus" className="w-5 h-5"></i>
+                                    Add New Task
+                                </button>
+                            </div>
+                        </div>
+
+                        {/* Stats Cards */}
+                        <StatsCard stats={stats} />
+
+                        {/* Add Todo Form */}
+                        <div className="mb-6">
+                            <AddTodoForm
+                                isVisible={showAddForm}
+                                onAdd={handleAddTodo}
+                                onCancel={() => setShowAddForm(false)}
+                            />
+                        </div>
+
+                        {/* Filters */}
+                        <div className="card p-4 mb-6">
+                            <div className="flex flex-col md:flex-row gap-4">
+                                <div className="flex-1 relative">
+                                    <i data-lucide="search" className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400"></i>
+                                    <input
+                                        type="text"
+                                        placeholder="Search tasks..."
+                                        value={searchTerm}
+                                        onChange={(e) => setSearchTerm(e.target.value)}
+                                        className="input pl-10"
+                                    />
+                                </div>
+                                
+                                <div className="flex gap-3">
+                                    <select 
+                                        value={filterCategory} 
+                                        onChange={(e) => setFilterCategory(e.target.value)}
+                                        className="select w-40"
+                                    >
+                                        <option value="all">All Categories</option>
+                                        <option value="Work">Work</option>
+                                        <option value="Personal">Personal</option>
+                                        <option value="Health">Health</option>
+                                        <option value="Study">Study</option>
+                                    </select>
+
+                                    <select 
+                                        value={filterStatus} 
+                                        onChange={(e) => setFilterStatus(e.target.value)}
+                                        className="select w-32"
+                                    >
+                                        <option value="all">All Status</option>
+                                        <option value="pending">Pending</option>
+                                        <option value="completed">Completed</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Todo List */}
+                        <div className="space-y-4">
+                            {filteredTodos.length === 0 ? (
+                                <div className="card p-12 text-center">
+                                    <i data-lucide="check-square" className="w-16 h-16 text-gray-300 mx-auto mb-4"></i>
+                                    <h3 className="text-xl font-semibold text-gray-600 mb-2">
+                                        {searchTerm || filterCategory !== 'all' || filterStatus !== 'all' 
+                                            ? 'No tasks match your filters' 
+                                            : 'Ready to get organized?'}
+                                    </h3>
+                                    <p className="text-gray-500 mb-6">
+                                        {searchTerm || filterCategory !== 'all' || filterStatus !== 'all'
+                                            ? 'Try adjusting your search or filters'
+                                            : 'Start by adding your first task to begin your productivity journey!'}
+                                    </p>
+                                    {!showAddForm && (
+                                        <button
+                                            onClick={() => setShowAddForm(true)}
+                                            className="btn btn-primary"
+                                        >
+                                            <i data-lucide="plus" className="w-4 h-4"></i>
+                                            Add Your First Task
+                                        </button>
+                                    )}
+                                </div>
+                            ) : (
+                                filteredTodos.map(todo => (
+                                    <TodoItem
+                                        key={todo.id}
+                                        todo={todo}
+                                        onToggleComplete={handleToggleComplete}
+                                        onEdit={handleEditTodo}
+                                        onDelete={handleDeleteTodo}
+                                    />
+                                ))
+                            )}
+                        </div>
+
+                        {/* Footer */}
+                        <div className="mt-12 text-center text-gray-500 text-sm">
+                            <p>Made with ❤️ for productivity enthusiasts</p>
+                        </div>
+                    </div>
+                    
+                    {/* Toast */}
+                    {toast && (
+                        <Toast
+                            title={toast.title}
+                            message={toast.message}
+                            onClose={() => setToast(null)}
+                        />
+                    )}
+                </div>
+            );
+        };
+
+        // Render the app
+        ReactDOM.render(<TaskFlowApp />, document.getElementById('root'));
+    </script>
+</body>
+</html>
